@@ -1,198 +1,132 @@
 <div align="center">
 
-<img src="frontend/static/logo.svg" alt="NihonJung logo" width="96" />
+<img src="Gemini_Nihonjung/frontend/static/logo.svg" alt="NihonJung logo" width="88" />
 
-# NihonJung
+# RL_Multimodal_Nihonjung
 
-**Your Japanese companion for travel, work & life in Japan.**
+**Same app, same prompt, two models. Compare how LLMs evolve a real multimodal product UI.**
 
-A mobile-first PWA that turns *your own* Japanese study materials into lessons, a kanji SRS
-deck, and a live voice interpreter — grounded with RAG, gamified like your favourite language
-app, and cheap enough to self-host for you and a few friends.
-
-[![CI](https://github.com/fadlytanjung/nihonjung-app/actions/workflows/ci.yml/badge.svg)](https://github.com/fadlytanjung/nihonjung-app/actions/workflows/ci.yml)
+[![CI](https://github.com/fadlytanjung/RL_Multimodal_Nihonjung/actions/workflows/ci.yml/badge.svg)](https://github.com/fadlytanjung/RL_Multimodal_Nihonjung/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
-![React 19](https://img.shields.io/badge/react-19-61DAFB?logo=react&logoColor=black)
-![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8)
 
 </div>
 
 ---
 
-## Why NihonJung?
+This repo holds two identical starting checkpoints of
+**[NihonJung](Gemini_Nihonjung/README.md)**, a RAG-grounded Japanese-learning PWA (lessons,
+kanji SRS, live voice translator). Each checkpoint is handed to a different model, which
+receives the **same prompts**. We then compare the UI and code each one produces, using
+screenshots from the same local data.
 
-Generic apps teach generic Japanese. If you are studying from a course book, a school's
-modules, or your own notes, you end up juggling PDFs, flashcards and a translator app.
-NihonJung ingests **your** materials once and builds everything on top of them:
+| Folder | Model | API | PWA |
+|---|---|---|---|
+| [`Gemini_Nihonjung/`](Gemini_Nihonjung/) | Gemini | http://localhost:8080 | http://localhost:5173 |
+| [`Astra_Nihonjung/`](Astra_Nihonjung/) | Astra | http://localhost:8081 | http://localhost:5174 |
 
-- **Nothing invented.** Lessons, explanations and example sentences are grounded in your
-  ingested sources (RAG over Qdrant). The LLM explains; it doesn't make up a curriculum.
-- **Built for real situations.** It's pitched as a practical companion for travel, work and
-  daily life, not as exam prep.
-- **Safe to share.** Google sign-in with an email allowlist, roles, and **server-enforced
-  per-user audio/token quotas**, so testers can't run up your bill.
-
-## Features
-
-| | Feature | What you get |
-|---|---|---|
-| 📚 | **Lessons** | A guided path of chapters built from a pre-generated, reviewed exercise bank (grammar, reading, vocab), played in a Duolingo-style lesson player. |
-| 🈶 | **Kanji SRS** | FSRS-scheduled review deck with rich cards: readings, meanings, mnemonics, stroke-order animation, compounds and a spoken-reading drill. |
-| 🎙️ | **Live translator** | Real-time voice interpreter (ID/EN ⇄ JA) over WebSocket, with a saved conversation history and audio replay. |
-| 📥 | **Material ingestion** | Upload PDFs or images → parser (LlamaParse or Landing AI) → our own IR → chunks + Gemini embeddings → Qdrant. Kanji cards are extracted multimodally. |
-| 🔥 | **Gamification** | Streaks, XP, 級 ranks and a "genki" mascot vibe, with full `prefers-reduced-motion` support. |
-| 📊 | **Dashboard & admin** | Personal progress dashboard, plus an admin console for the allowlist, quotas, usage, and a content studio to review generated exercises. |
-| 🔔 | **Notifications** | Realtime in-app notifications fanned out via Pub/Sub. |
-| 🌏 | **Bilingual UI** | Indonesian and English UI and glosses, with cross-lingual retrieval. |
-
-**Next up:** 🗣️ **AI Tutor (F1)**, a grounded, quota-bounded voice conversation partner. See
-the specs in [`backend/docs/47`](backend/docs/47-realtime-tutor-agent.md),
-[`48`](backend/docs/48-realtime-tutor-websocket.md) and
-[`frontend/docs/35`](frontend/docs/35-feature-ai-tutor-realtime.md). Contributions welcome!
-
-## Architecture
+Each checkpoint gets its own ports, so **both run at the same time**: send the prompt to both
+models, run them in parallel, and compare the results side by side instead of waiting for one
+to finish.
 
 ```mermaid
 flowchart LR
-    users([Learners]) -->|Google login| PWA["PWA<br/>React 19 + Vite"]
-    PWA -->|REST and WebSocket| API["FastAPI on Cloud Run<br/>auth + quota guard"]
-    API --> PG[("Postgres<br/>users, quotas, SRS, lessons")]
-    API --> QD[("Qdrant<br/>vectors + source metadata")]
-    API --> LLM["Gemini<br/>chat, embeddings, Live audio"]
-    API --> TTS["ElevenLabs<br/>kanji TTS"]
-    Materials[("Your PDFs + images")] --> Ingest["Ingestion pipeline"]
-    Ingest --> QD
-    Ingest --> PG
-    Ingest --> LLM
+    P["Same prompt"] --> G["Gemini session<br/>Gemini_Nihonjung/"]
+    P --> A["Astra session<br/>Astra_Nihonjung/"]
+    G --> GW["PWA :5173 → API :8080"]
+    A --> AW["PWA :5174 → API :8081"]
+    GW --> DB[("Local Postgres<br/>nihonjung")]
+    AW --> DB
+    GW --> S["Screenshots, side by side"]
+    AW --> S
 ```
 
-Key decisions are captured as ADRs in
-[`backend/docs/02-tech-stack-and-decisions.md`](backend/docs/02-tech-stack-and-decisions.md) and
-[`frontend/docs/01-architecture-and-decisions.md`](frontend/docs/01-architecture-and-decisions.md).
-Highlights:
+## Setup (once)
 
-- **No secrets in the browser.** Voice and translation are proxied through the API.
-- **The vector schema is ours.** Parsers map into our own IR (`schemas/ir.py`), so swapping
-  LlamaParse ⇄ Landing AI is a new adapter, never a Qdrant migration.
-- **Tenant isolation.** Every Qdrant search and shared-content read is filtered by
-  `visibility` / `owner_id`.
-- **All LLM calls go through one provider module** (`app/providers/llm.py`, LangChain + LangGraph).
+**Prerequisites:** Python 3.12 + [`uv`](https://docs.astral.sh/uv/), Node 20 + `pnpm`
+(`corepack enable`), and PostgreSQL 16 running locally.
 
-## Tech stack
+1. **Env files.** In each checkpoint, copy the templates. The ports are already set per folder.
 
-| Layer | Tech |
-|---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, Zustand, Motion, hanzi-writer, wanakana |
-| Backend | Python 3.12, FastAPI, SQLAlchemy (async) + Alembic, Pydantic v2, LangChain / LangGraph, FSRS |
-| Data | PostgreSQL 16, Qdrant, Google Cloud Storage, Pub/Sub |
-| AI | Google Gemini (text, embeddings, Live audio), ElevenLabs TTS, LlamaParse / Landing AI ADE, Tavily (optional) |
-| Infra | Cloud Run + Cloud Build (API), Firebase Hosting (PWA), Secret Manager, GitHub Actions CI |
+   ```bash
+   for d in Gemini_Nihonjung Astra_Nihonjung; do
+     cp $d/backend/.env.example  $d/backend/.env
+     cp $d/frontend/.env.example $d/frontend/.env
+   done
+   ```
 
-## Repository layout
+   Fill in the same keys in both `backend/.env` files (Gemini, Qdrant, Google OAuth,
+   `JWT_SECRET`, `ADMIN_EMAILS`, and optionally `GCS_CREDENTIALS_PATH`). Both point at the
+   **same local database**:
 
-```
-.
-├── backend/          FastAPI service, ingestion pipeline, migrations, tests
-│   ├── app/          api · services · repositories · models · schemas · providers · jobs
-│   ├── docs/         backend + shared-infra specs (API contract, schema, ADRs …)
-│   └── scripts/      ingestion, enrichment and maintenance CLIs
-├── frontend/         React PWA
-│   ├── src/          app · pages · features · entities · shared
-│   ├── docs/         PWA specs (design system, features, wireframes …)
-│   └── design-guide/ brand tokens, component previews, UI kit
-├── docs/             product vision: overview, architecture, features, story plan
-└── scripts/          GCP setup and deploy helpers
-```
+   ```ini
+   DATABASE_URL=postgresql+asyncpg://<you>@localhost:5432/nihonjung
+   ```
 
-## Getting started
+   | Setting | Gemini | Astra |
+   |---|---|---|
+   | `backend/.env` → `PORT` / `FRONTEND_ORIGIN` | `8080` / `http://localhost:5173` | `8081` / `http://localhost:5174` |
+   | `frontend/.env` → `VITE_DEV_PORT` | `5173` | `5174` |
+   | `frontend/.env` → `VITE_API_BASE_URL` | `http://localhost:8080/api/v1` | `http://localhost:8081/api/v1` |
+   | `frontend/.env` → `VITE_GOOGLE_REDIRECT_URI` | `http://localhost:5173/` | `http://localhost:5174/` |
 
-### Prerequisites
+2. **Google sign-in for the second port.** In Google Cloud Console → *APIs & Services →
+   Credentials →* your OAuth web client, add `http://localhost:5174` to **Authorized
+   JavaScript origins** and `http://localhost:5174/` to **Authorized redirect URIs**, next to
+   the existing `5173` entries.
 
-- Python **3.12** + [`uv`](https://docs.astral.sh/uv/)
-- Node **20** + `pnpm` (`corepack enable`)
-- PostgreSQL **16** running locally (`psql`, `createdb` on your PATH)
-- API keys: **Gemini** (required), **Qdrant** (a free cloud cluster or local Docker), a
-  **Google OAuth client ID** for sign-in, and **LlamaParse** if you want to ingest PDFs.
-  ElevenLabs, Landing AI, LangSmith and Tavily are optional.
+3. **Install and prepare the DB.**
 
-### 1. Backend (API on `:8080`)
+   ```bash
+   make install                               # uv sync + pnpm install in both folders
+   make -C Gemini_Nihonjung/backend db-reset  # only for a fresh DB: migrate + seed kana
+   ```
+
+   Run migrations from **one** checkpoint only, because the database is shared.
+
+4. **(Optional) Audio replay from GCS.** `backend/scripts/gcs-cors.json` already allows
+   `localhost:5174`. Apply it with `make -C Gemini_Nihonjung/backend gcs-cors`.
+
+## Run
 
 ```bash
-cd backend
-cp .env.example .env      # fill in DATABASE_URL, QDRANT_*, GEMINI_API_KEY, GOOGLE_OAUTH_CLIENT_ID, JWT_SECRET, ADMIN_EMAILS
-make install              # uv sync
-make db-reset             # create the local 'nihonjung' DB, run migrations, seed kana
-make dev                  # http://127.0.0.1:8080  (OpenAPI docs at /docs)
+make both      # all four processes in one terminal
+# or, one checkpoint per terminal:
+make gemini    # API :8080 + PWA :5173
+make astra     # API :8081 + PWA :5174
 ```
 
-### 2. Frontend (PWA on `:5173`)
+Open http://localhost:5173 and http://localhost:5174 side by side, sign in with the same
+account, and you'll see the same data in both.
+
+## Comparison workflow
+
+1. Start one coding session per model, with its working directory set to its own folder
+   (`Gemini_Nihonjung/` or `Astra_Nihonjung/`).
+2. Give both the **identical prompt**. Each model must edit only its own folder.
+3. Let the dev servers hot-reload, then screenshot the same screen at the same viewport
+   (mobile width, e.g. 390×844) in both browsers.
+4. Commit each model's result separately (for example `gemini: …` / `astra: …`) so the history
+   shows the diff each model produced.
+
+## Shared vs. separate
+
+| Resource | Shared? | Notes |
+|---|---|---|
+| Local Postgres `nihonjung` | **Shared** | Same data in both, so screenshots are comparable. If a model **adds a migration**, the other checkpoint's Alembic can't locate that revision. For schema experiments, give that checkpoint its own DB (`createdb nihonjung_astra` and set its `DATABASE_URL`). |
+| Qdrant, GCS, Pub/Sub | Shared (cloud) | Pub/Sub uses one subscription per API process, so both backends receive every notification. |
+| Code, `.venv`, `node_modules`, `.env` | Separate | Fully independent per folder. |
+| Browser storage / service worker | Separate | Different ports are different origins. |
+
+## Checks
 
 ```bash
-cd frontend
-cp .env.example .env      # VITE_API_BASE_URL + VITE_GOOGLE_CLIENT_ID
-pnpm install
-pnpm dev                  # http://localhost:5173
+make check     # ruff + mypy + pytest + tsc for both checkpoints (CI runs the same matrix)
 ```
 
-Sign in with a Google account listed in `ADMIN_EMAILS` / `ALLOWED_EMAILS`.
+## About the app
 
-### 3. Add your materials
+The product itself is documented inside each checkpoint. Start with
+[`Gemini_Nihonjung/README.md`](Gemini_Nihonjung/README.md), then the specs in `docs/`,
+`backend/docs/` and `frontend/docs/`.
 
-NihonJung ships **no study content** (course books are copyrighted), so bring your own:
-
-```bash
-cd backend
-make ingest ARGS='"/path/to/your-module.pdf" --page-start 1 --page-end 10'
-KANJI_DIR=/path/to/kanji-cards make ingest-kanji ARGS='--dry-run'
-make load-kanjidic        # enrich kanji from KANJIDIC2
-make verify               # inspect what landed in Qdrant
-```
-
-Or upload from the admin console in the app. See
-[`backend/README.md`](backend/README.md) for the full ingestion guide.
-
-### Checks
-
-```bash
-cd backend  && uv run ruff check . && uv run mypy app && uv run pytest -q
-cd frontend && pnpm run typecheck
-```
-
-## Documentation
-
-This project uses **specs-driven development**: the docs are the source of truth, and code
-implements them.
-
-| Start here | For |
-|---|---|
-| [`docs/00-overview.md`](docs/00-overview.md) | Vision, design principles, documentation map |
-| [`docs/02-features.md`](docs/02-features.md) | Feature catalogue (F1–F15) with acceptance criteria |
-| [`backend/docs/00-overview.md`](backend/docs/00-overview.md) | Backend spec index |
-| [`backend/docs/10-api-contract.md`](backend/docs/10-api-contract.md) | The FE ⇄ BE API contract |
-| [`frontend/docs/00-overview.md`](frontend/docs/00-overview.md) | Frontend spec index |
-| [`frontend/docs/26-wireframes-and-ux-flows.md`](frontend/docs/26-wireframes-and-ux-flows.md) | UX flows and wireframes |
-
-The `CLAUDE.md` files hold the project guardrails for AI coding agents, and they're a handy
-cheat-sheet for humans too.
-
-## Deploying your own instance
-
-The reference deployment runs on Google Cloud (`asia-southeast1`): the API on Cloud Run via
-[`cloudbuild.yaml`](cloudbuild.yaml), the PWA on Firebase Hosting via
-[`frontend/cloudbuild.yaml`](frontend/cloudbuild.yaml), and the whole backend env stored as a
-single Secret Manager secret. Start with [`scripts/setup-gcp.sh`](scripts/setup-gcp.sh) and
-[`backend/docs/28-deployment-cloudbuild-cloudrun.md`](backend/docs/28-deployment-cloudbuild-cloudrun.md).
-Resource names default to `nihonjung…`; override `PROJECT` / `_REGION` to use your own.
-
-## Contributing
-
-Contributions are very welcome, whether that's the AI Tutor, bug fixes, docs, or
-translations. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. For security issues,
-see [`SECURITY.md`](SECURITY.md) and please **don't** open a public issue.
-
-## License
-
-[MIT](LICENSE) © Fadly Tanjung. Fonts are served from Google Fonts under the SIL Open Font
-License. Kanji stroke data (KanjiVG) and dictionary data (KANJIDIC2) keep their own licenses
-and are fetched by the loader scripts, not bundled.
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT License](LICENSE)

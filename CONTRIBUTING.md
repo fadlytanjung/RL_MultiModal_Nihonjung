@@ -3,29 +3,36 @@
 Thanks for helping! Whether it's a bug fix, a feature, docs, or a translation, contributions
 are welcome. This guide covers how the project is organised and what a good PR looks like.
 
+> **Repo layout:** the app lives twice, in [`Gemini_Nihonjung/`](Gemini_Nihonjung/) and
+> [`Astra_Nihonjung/`](Astra_Nihonjung/), as identical starting checkpoints for an LLM
+> model comparison (see the [README](README.md)). Paths below are shown for the Gemini copy;
+> the Astra copy has the same structure. **Keep a PR inside one checkpoint** unless it's a
+> shared fix (a bug or security fix) that both copies need.
+
 ## Ground rules
 
 NihonJung uses **specs-driven development**: the markdown specs describe the intended
 behaviour, and code implements them.
 
 1. **Spec first for anything non-trivial.** Find the relevant doc (see the maps in
-   [`backend/docs/00-overview.md`](backend/docs/00-overview.md) and
-   [`frontend/docs/00-overview.md`](frontend/docs/00-overview.md)). If your change alters
+   [`backend/docs/00-overview.md`](Gemini_Nihonjung/backend/docs/00-overview.md) and
+   [`frontend/docs/00-overview.md`](Gemini_Nihonjung/frontend/docs/00-overview.md)). If your change alters
    behaviour, update the spec in the same PR. For a new feature, open an issue to discuss it
    first.
 2. **The API contract is the boundary.**
-   [`backend/docs/10-api-contract.md`](backend/docs/10-api-contract.md) is the source of truth
+   [`backend/docs/10-api-contract.md`](Gemini_Nihonjung/backend/docs/10-api-contract.md) is the source of truth
    for the frontend and backend. JSON is `snake_case`, IDs are UUIDv7, and frontend wire types
    (`frontend/src/entities/*/types.ts`) mirror the contract by hand.
 3. **Tests trace to acceptance criteria.** Name or comment tests after the feature/story AC
    they cover (`F3`, story `2-1`, …).
 4. **Follow the layer structure.** Backend:
-   [`backend/docs/03-project-structure.md`](backend/docs/03-project-structure.md). Frontend:
-   [`frontend/docs/02-project-structure.md`](frontend/docs/02-project-structure.md). Don't drop
+   [`backend/docs/03-project-structure.md`](Gemini_Nihonjung/backend/docs/03-project-structure.md). Frontend:
+   [`frontend/docs/02-project-structure.md`](Gemini_Nihonjung/frontend/docs/02-project-structure.md). Don't drop
    flat modules into `app/` root.
 
-The full list of guardrails lives in [`CLAUDE.md`](CLAUDE.md),
-[`backend/CLAUDE.md`](backend/CLAUDE.md) and [`frontend/CLAUDE.md`](frontend/CLAUDE.md). They're
+The full list of guardrails lives in each checkpoint's
+[`CLAUDE.md`](Gemini_Nihonjung/CLAUDE.md), [`backend/CLAUDE.md`](Gemini_Nihonjung/backend/CLAUDE.md) and
+[`frontend/CLAUDE.md`](Gemini_Nihonjung/frontend/CLAUDE.md). They're
 written for AI coding agents but apply to humans too.
 
 ## Non-negotiables
@@ -45,26 +52,20 @@ written for AI coding agents but apply to humans too.
 
 ## Local setup
 
-See [Getting started](README.md#getting-started) in the README. In short:
+See the [README](README.md) for running both checkpoints side by side. For one checkpoint:
 
 ```bash
-cd backend  && cp .env.example .env && make install && make db-reset && make dev
-cd frontend && cp .env.example .env && pnpm install && pnpm dev
+cd Gemini_Nihonjung/backend  && cp .env.example .env && make install && make db-reset && make dev
+cd Gemini_Nihonjung/frontend && cp .env.example .env && pnpm install && pnpm dev
 ```
 
 ## Before you open a PR
 
 ```bash
-cd backend
-uv run ruff check .
-uv run mypy app
-uv run pytest -q
-
-cd ../frontend
-pnpm run typecheck
+make check   # ruff + mypy + pytest + tsc, for both checkpoints
 ```
 
-CI runs the same checks on every PR.
+CI runs the same checks for both checkpoints on every PR.
 
 ## Pull requests
 
@@ -76,11 +77,11 @@ CI runs the same checks on every PR.
 ## Good first areas
 
 - **AI Tutor (F1)**, the next big milestone. Specs:
-  [`backend/docs/47`](backend/docs/47-realtime-tutor-agent.md),
-  [`48`](backend/docs/48-realtime-tutor-websocket.md),
-  [`frontend/docs/35`](frontend/docs/35-feature-ai-tutor-realtime.md).
+  [`backend/docs/47`](Gemini_Nihonjung/backend/docs/47-realtime-tutor-agent.md),
+  [`48`](Gemini_Nihonjung/backend/docs/48-realtime-tutor-websocket.md),
+  [`frontend/docs/35`](Gemini_Nihonjung/frontend/docs/35-feature-ai-tutor-realtime.md).
 - **Frontend tests.** The PWA has no unit test runner wired up yet (`pnpm test` is a stub);
-  see [`frontend/docs/23-testing.md`](frontend/docs/23-testing.md).
+  see [`frontend/docs/23-testing.md`](Gemini_Nihonjung/frontend/docs/23-testing.md).
 - **Docs.** Fix typos, clarify setup steps, or translate UI strings.
 
 ## Security

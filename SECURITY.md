@@ -5,7 +5,7 @@
 Please **do not open a public issue** for security problems.
 
 Report privately via GitHub's
-[**Report a vulnerability**](https://github.com/fadlytanjung/nihonjung-app/security/advisories/new)
+[**Report a vulnerability**](https://github.com/fadlytanjung/RL_Multimodal_Nihonjung/security/advisories/new)
 form (Security tab → Advisories). Include the affected area, steps to reproduce and the impact
 you expect. You should hear back within a few days.
 

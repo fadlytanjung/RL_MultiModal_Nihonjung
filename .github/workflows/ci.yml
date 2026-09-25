@@ -8,11 +8,15 @@ on:
 
 jobs:
   backend:
-    name: Backend — lint / typecheck / test
+    name: ${{ matrix.app }} backend — lint / typecheck / test
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Gemini_Nihonjung, Astra_Nihonjung]
     defaults:
       run:
-        working-directory: backend
+        working-directory: ${{ matrix.app }}/backend
     steps:
       - uses: actions/checkout@v4
 
@@ -26,9 +30,9 @@ jobs:
       - name: Cache uv virtualenv
         uses: actions/cache@v4
         with:
-          path: backend/.venv
-          key: uv-${{ hashFiles('backend/uv.lock') }}
-          restore-keys: uv-
+          path: ${{ matrix.app }}/backend/.venv
+          key: uv-${{ matrix.app }}-${{ hashFiles(format('{0}/backend/uv.lock', matrix.app)) }}
+          restore-keys: uv-${{ matrix.app }}-
 
       - name: Sync dependencies
         run: |
@@ -40,11 +44,15 @@ jobs:
       - run: uv run pytest -q --maxfail=1
 
   frontend:
-    name: Frontend — lint / typecheck / test
+    name: ${{ matrix.app }} frontend — lint / typecheck / test
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Gemini_Nihonjung, Astra_Nihonjung]
     defaults:
       run:
-        working-directory: frontend
+        working-directory: ${{ matrix.app }}/frontend
     steps:
       - uses: actions/checkout@v4
 
@@ -59,7 +67,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.pnpm-store
-          key: pnpm-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          key: pnpm-${{ hashFiles('**/frontend/pnpm-lock.yaml') }}
           restore-keys: pnpm-
 
       - run: pnpm install --frozen-lockfile
